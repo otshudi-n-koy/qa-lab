@@ -29,7 +29,8 @@ export default defineConfig({
 
   // Un serveur, démarré une fois, arrêté à la fin : pas de « ça marche chez moi ».
   webServer: {
-    command: 'python3 -m http.server 4321 --bind 127.0.0.1 --directory app',
+    // Node plutôt que Python : le banc doit tourner sur n'importe quelle machine.
+    command: 'node scripts/serve.mjs 4321',
     url: 'http://127.0.0.1:4321',
     reuseExistingServer: !process.env.CI,
     timeout: 20_000,

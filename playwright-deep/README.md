@@ -14,6 +14,11 @@ npx playwright test --project=chromium
 Rien d'exotique : le projet tourne avec le Playwright standard, et le serveur de test
 est démarré automatiquement par `webServer`.
 
+**Le serveur de test est en Node, pas en Python** (`scripts/serve.mjs`). C'est
+volontaire : `python3` n'existe pas sur Windows — le raccourci du Microsoft Store
+s'appelle `python` — et un banc qui ne démarre pas chez celui qui le clone ne vaut
+rien.
+
 ## Les douze notions, et où elles sont
 
 | # | Notion | Où | La question d'entretien |
@@ -56,3 +61,7 @@ est démarré automatiquement par `webServer`.
    jamais en CI.
 3. **Un test qui dépend de l'ordre** : la session enregistrée fait passer un test
    « connecté » après un test anonyme. L'isolation se déclare, elle ne s'espère pas.
+4. **`new URL(...).pathname` renvoie un chemin encodé** : les espaces deviennent `%20`,
+   le serveur répond 404 partout. Il faut `fileURLToPath()`. Trouvé en le portant sur
+   une machine dont le dossier contient une espace — le genre de bug qu'on ne voit
+   jamais chez soi.
