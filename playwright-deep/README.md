@@ -1,0 +1,58 @@
+# Playwright en profondeur — banc d'entraînement
+
+Neuf tests, sept secondes, un serveur démarré automatiquement. L'objectif n'est pas la
+couverture : c'est de pouvoir **expliquer chaque choix** en entretien et de le montrer.
+
+## Lancer
+
+```bash
+npm install
+npx playwright install --with-deps chromium
+npx playwright test --project=chromium
+```
+
+Rien d'exotique : le projet tourne avec le Playwright standard, et le serveur de test
+est démarré automatiquement par `webServer`.
+
+## Les douze notions, et où elles sont
+
+| # | Notion | Où | La question d'entretien |
+|---|---|---|---|
+| 1 | **Fixtures composables** — dépendances déclaratives, teardown automatique | `src/fixtures.ts` | « Comment évitez-vous les helpers en spaghetti ? » |
+| 2 | **Page Object Model** | `src/pages/` | « Où mettez-vous les sélecteurs, et pourquoi ? » |
+| 3 | **Sélecteurs par rôle** (`getByRole`, `getByLabel`) plutôt que CSS | partout | « Comment résistez-vous aux changements de DOM ? » |
+| 4 | **Authentification réutilisable** (`storageState`) | `tests/auth.setup.ts` + projet `setup` | « Vous reconnectez-vous à chaque test ? » |
+| 5 | **Projets multi-navigateurs** | `playwright.config.ts` | « Comment testez-vous trois moteurs sans tripler le temps ? » |
+| 6 | **Mock réseau** (`page.route`) | `tests/mock.spec.ts` | « Comment testez-vous une erreur serveur ? » |
+| 7 | **Tests d'API** via `request` | `src/api/client.ts` | « Vous testez l'API avec l'UI ou séparément ? » |
+| 8 | **Assertions web-first** — elles attendent, on ne dort pas | partout | « Pourquoi pas de `waitForTimeout` ? » |
+| 9 | **Trace, capture, vidéo à l'échec** | `playwright.config.ts` | « Comment diagnostiquez-vous un test instable ? » |
+| 10 | **Parallélisme et `forbidOnly`** | `playwright.config.ts` | « Que faites-vous d'un `test.only` oublié en CI ? » |
+| 11 | **Serveur de test géré** (`webServer`) | `playwright.config.ts` | « Comment garantissez-vous un environnement reproductible ? » |
+| 12 | **Isolation** — état vide pour les tests anonymes | `tests/e2e.spec.ts` | « Comment testez-vous le parcours non connecté quand la session est préchargée ? » |
+
+## Les réponses courtes, à savoir par cœur
+
+- **Fixtures plutôt que helpers** : composition, paresse, teardown garanti même en cas
+  d'échec.
+- **Sélecteurs par rôle** : le test ne casse pas quand on change une classe, et il
+  vérifie au passage l'accessibilité.
+- **Pas de `sleep`** : les assertions web-first réessaient jusqu'au timeout ; un
+  `waitForTimeout` masque une course et allonge la suite.
+- **`storageState`** : on se connecte une fois, on rejoue les tests avec la session
+  enregistrée. Une seule chose à surveiller : la fixture ne doit pas rejouer le login,
+  sinon elle cherche un formulaire déjà masqué.
+- **Mock réseau** : on ne teste plus « le serveur répond bien » mais « l'écran se
+  comporte bien quand le serveur répond ceci » — y compris 500 et JSON invalide.
+
+## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
+
+1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
+   tests tombent d'un coup, avec des timeouts à 30 s. Le symptôme fait croire à un
+   problème de sélecteur ; la cause est dans la fixture. C'est exactement le genre de
+   diagnostic qu'on te demandera en entretien.
+2. **Deux exécutions concurrentes sur le même port** : le serveur de test reste
+   attaché, la seconde échoue au démarrage. D'où `reuseExistingServer` en local et
+   jamais en CI.
+3. **Un test qui dépend de l'ordre** : la session enregistrée fait passer un test
+   « connecté » après un test anonyme. L'isolation se déclare, elle ne s'espère pas.

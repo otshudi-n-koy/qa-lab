@@ -1,0 +1,52 @@
+# qa-lab — bancs d'entraînement
+
+Deux projets écrits pour préparer un entretien de testeur automaticien, et pour
+pouvoir **montrer** plutôt que raconter. Les deux tournent, les deux sont documentés,
+les deux tiennent en quelques dizaines de lignes.
+
+## `playwright-deep/` — Playwright en profondeur
+
+Neuf tests, un serveur démarré automatiquement, trois navigateurs configurés.
+
+Ce que le projet démontre, et pas seulement utilise :
+
+- **fixtures composables** (composition, paresse, teardown garanti) ;
+- **Page Object Model** sans un seul sélecteur CSS dans les tests ;
+- **sélecteurs par rôle** — le test ne casse pas quand une classe change ;
+- **authentification réutilisable** via `storageState` et un projet `setup` ;
+- **mock réseau** : réponse nominale, erreur 500, JSON invalide ;
+- **tests d'API** avec le client `request`, contrat vérifié à un seul endroit ;
+- **assertions web-first** — aucune attente fixe, nulle part ;
+- **trace, capture et vidéo à l'échec** ;
+- **serveur de test géré** par la configuration.
+
+```bash
+cd playwright-deep
+npm install
+npx playwright test --project=chromium
+```
+
+Le README détaille les douze notions, la question d'entretien correspondante, et les
+trois pièges rencontrés en le construisant.
+
+## `mcp-demo/` — MCP en 90 minutes
+
+Un serveur MCP minimal (protocole JSON-RPC sur stdio) et son client. Quatre échanges
+vérifiés : `initialize`, `tools/list`, deux `tools/call`.
+
+Le propos n'est pas de brancher un vrai Jira, mais de comprendre le **contrat** : un
+serveur déclare des outils et leurs schémas, un agent les découvre et les appelle.
+C'est ce qui rend les gestes du métier — lancer une suite, lire un échec, ouvrir un
+ticket, vérifier une exigence — appelables par un agent, sans coupler l'agent à
+l'implémentation.
+
+```bash
+cd mcp-demo
+python3 client_demo.py
+```
+
+## Pourquoi ces deux-là
+
+Parce qu'ils répondent aux deux questions qui reviennent en entretien technique :
+**« comment écrivez-vous des tests qui durent ? »** et **« que faites-vous de l'IA,
+concrètement ? »**. Le premier projet répond par du code, le second par un protocole.

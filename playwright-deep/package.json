@@ -1,0 +1,13 @@
+{
+  "name": "playwright-deep",
+  "private": true,
+  "description": "Banc d'entraînement Playwright : fixtures, POM, storageState, mock réseau, API",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

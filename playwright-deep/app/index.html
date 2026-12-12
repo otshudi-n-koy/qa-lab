@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Banc d'entraînement</title>
+<style>
+ body{font-family:system-ui;margin:2rem;max-width:36rem}
+ #app{display:none}
+ input,button{font:inherit;padding:.4rem;margin:.2rem 0}
+ li{padding:.3rem 0;border-bottom:1px solid #eee}
+ .err{color:#b00}
+</style></head>
+<body>
+<h1>Banc d'entraînement</h1>
+
+<form id="login" aria-label="connexion">
+  <label>Utilisateur <input id="user" name="user" autocomplete="off"></label>
+  <label>Mot de passe <input id="pass" name="pass" type="password"></label>
+  <button type="submit" id="submit">Se connecter</button>
+  <p id="error" class="err" role="alert" hidden>Identifiants invalides</p>
+</form>
+
+<section id="app" aria-label="inventaire">
+  <p>Connecté en tant que <strong id="who"></strong></p>
+  <label>Filtrer <input id="filter"></label>
+  <ul id="items" aria-label="articles"></ul>
+  <button id="load">Charger les détails</button>
+  <p id="detail"></p>
+  <button id="logout">Se déconnecter</button>
+</section>
+
+<script>
+const login = document.getElementById('login');
+const app = document.getElementById('app');
+const error = document.getElementById('error');
+
+if (localStorage.getItem('token')) showApp();
+
+login.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const u = document.getElementById('user').value.trim();
+  const p = document.getElementById('pass').value;
+  if (u === 'nkoy' && p === 'secret') {
+    localStorage.setItem('token', 'tok-123');
+    localStorage.setItem('who', u);
+    showApp();
+  } else {
+    error.hidden = false;
+  }
+});
+
+function showApp() {
+  login.hidden = true;
+  app.style.display = 'block';
+  document.getElementById('who').textContent = localStorage.getItem('who');
+  render([{id:1,label:'Capteur A'},{id:2,label:'Capteur B'},{id:3,label:'Sonde C'}]);
+}
+
+function render(items) {
+  document.getElementById('items').innerHTML =
+    items.map(i => `<li data-id="${i.id}">${i.label}</li>`).join('');
+}
+
+document.getElementById('filter').addEventListener('input', (e) => {
+  const q = e.target.value.toLowerCase();
+  document.querySelectorAll('#items li').forEach(li => {
+    li.hidden = !li.textContent.toLowerCase().includes(q);
+  });
+});
+
+document.getElementById('load').addEventListener('click', async () => {
+  const out = document.getElementById('detail');
+  out.textContent = 'Chargement…';
+  try {
+    const r = await fetch('/api/items.json');
+    if (!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    out.textContent = `Source : ${data.source} — ${data.items.length} article(s)`;
+  } catch (e) {
+    out.textContent = 'Erreur de chargement';
+  }
+});
+
+document.getElementById('logout').addEventListener('click', () => {
+  localStorage.clear();
+  location.reload();
+});
+</script>
+</body></html>
