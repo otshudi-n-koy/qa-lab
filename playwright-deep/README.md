@@ -329,6 +329,48 @@ un temps tenu.
 **La phrase à retenir** : « je ne teste pas trois moteurs, je teste trois moteurs sur ce
 qui dépend du moteur — le reste tourne une fois. »
 
+### 6. Comment testez-vous une erreur serveur ?
+
+**En décorrélant le test du serveur.** On ne casse pas un backend pour vérifier un
+message d'erreur : on intercepte la réponse et on impose ce qu'on veut.
+
+```ts
+await page.route('**/api/items.json', route =>
+  route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"boom"}' }),
+);
+
+await inventoryPage.loadDetails();
+await expect(inventoryPage.detail).toHaveText('Erreur de chargement');
+```
+
+**Ce qu'il faut couvrir, et personne ne couvre jamais tout :**
+
+| Cas | Ce qu'on vérifie |
+|---|---|
+| **500** avec corps JSON | message compréhensible, pas de trace technique à l'écran |
+| **500** avec page HTML (proxy) | le parseur ne s'effondre pas sur du non-JSON |
+| **503 / 429** | le comportement de reprise : bouton réessayer, délai, file d'attente |
+| **401 / 403** | renvoi vers la connexion, sans perdre la saisie en cours |
+| **Timeout** (jamais de réponse) | l'utilisateur n'attend pas indéfiniment |
+| **JSON invalide ou vide** | dégradation propre, pas un écran blanc |
+| **Hors ligne** (`context.setOffline(true)`) | c'est une erreur réseau, pas serveur — et le message doit différer |
+
+**Les trois assertions qui font la différence** — et qui ne sont presque jamais écrites :
+
+1. **Que fait l'utilisateur ensuite ?** Un message d'erreur sans issue est une impasse.
+   On vérifie qu'il peut réessayer, et que sa saisie est conservée.
+2. **Rien n'a été perdu ni dupliqué.** Sur une action qui écrit — paiement, souscription —
+   un réessai après timeout peut passer deux fois. Le test doit prouver l'idempotence.
+3. **L'erreur est tracée.** Un 500 silencieux côté supervision est un incident qui
+   n'existera jamais dans les statistiques.
+
+**Le piège** : tout mocker. Un test qui mocke chaque appel finit par vérifier que le
+mock fonctionne. On mocke **aux frontières** (le réseau), jamais l'application
+elle-même.
+
+**La phrase à retenir** : « une erreur serveur, ce n'est pas un message à vérifier, c'est
+un parcours à vérifier — le message n'est que la première seconde. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
