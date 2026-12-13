@@ -287,6 +287,48 @@ premier — et ça masque les vrais problèmes de session.
 **La phrase à retenir** : « on se connecte une fois, on teste la connexion une fois, on
 réutilise la session partout ailleurs — la connexion n'est pas le sujet de 300 tests. »
 
+### 5. Comment testez-vous trois moteurs sans tripler le temps ?
+
+**La réponse courte : on ne rejoue pas tout, partout.** Trois leviers, dans cet ordre.
+
+**1. Le parallélisme, d'abord.** Les projets s'exécutent en parallèle, pas en séquence :
+
+```ts
+fullyParallel: true,
+workers: process.env.CI ? 4 : undefined,
+```
+
+Neuf tests sur trois moteurs, ce n'est pas 27 fois la durée d'un test : c'est
+`max(chromium, firefox, webkit)` si la machine suit. Le parallélisme n'est réel que si
+les tests sont **isolés** — état de session, données, aucun ordre implicite. Sinon on
+parallélise du hasard.
+
+**2. Les niveaux de couverture, ensuite — et c'est là que se joue la vraie réponse :**
+
+| Niveau | Moteurs | Quand | Pourquoi |
+|---|---|---|---|
+| **API et contrat** | aucun | chaque commit | pas de navigateur, donc pas de coût par moteur |
+| **Smoke parcours** | 3 | chaque commit | ce qui dépend du rendu : login, navigation, un formulaire |
+| **Suite complète** | 1 (chromium) | chaque commit | le comportement métier ne dépend pas du moteur |
+| **Suite complète** | 3 | nuit | on paie trois fois, mais hors du chemin critique |
+
+La justification : **la plupart des tests ne dépendent pas du moteur**. Ce qui dépend du
+moteur, c'est le rendu, les événements, le focus, les téléchargements. Ces tests-là sont
+minoritaires — et ce sont eux qui doivent tourner partout, pas les autres.
+
+**3. Le découpage, quand la suite grossit.** `--shard=1/3` répartit sur trois machines
+de CI. Ce n'est plus du parallélisme, c'est de la distribution.
+
+**Le piège à éviter** : tout faire tourner partout en attendant. Une pipeline de
+quarante minutes que personne ne lance avant de pousser ne protège plus rien.
+
+**Ce qu'il faut mesurer et annoncer** : « smoke trois moteurs, 90 secondes ; suite
+complète un moteur, 6 minutes ; nuit trois moteurs, 15 minutes ». Un temps annoncé est
+un temps tenu.
+
+**La phrase à retenir** : « je ne teste pas trois moteurs, je teste trois moteurs sur ce
+qui dépend du moteur — le reste tourne une fois. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
