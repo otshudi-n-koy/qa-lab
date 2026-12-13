@@ -66,6 +66,31 @@ version ni jeu de données stable ne prouve rien.
 - **Mock réseau** : on ne teste plus « le serveur répond bien » mais « l'écran se
   comporte bien quand le serveur répond ceci » — y compris 500 et JSON invalide.
 
+## Tests instables — la politique du projet
+
+Un test est instable quand il **change de résultat sans que rien ne change** : même
+commit, même environnement, même données. Un test qui échoue au premier essai et passe
+au second **est instable**, même si la CI finit au vert.
+
+```
+retries: process.env.CI ? 2 : 0
+```
+
+Les reprises servent à **ne pas bloquer la pipeline**, pas à guérir. D'où trois règles :
+
+1. **Mesurer.** Le rapport distingue `flaky` de `passed` : un test qui passe au second
+   essai est compté comme instable, pas comme réussi.
+2. **Quarantaine avec échéance.** Un test instable est isolé, ticketé, et corrigé ou
+   supprimé sous cinq jours ouvrés. Il n'y a pas de troisième option.
+3. **Chercher la cause, pas le symptôme.** Ordre d'inspection : données partagées,
+   attente fixe, dépendance d'ordre, horloge et fuseau, réseau, puis le code applicatif.
+   Le code de test est le dernier suspect — et souvent, l'instabilité révèle une course
+   dans le produit.
+
+```bash
+npx playwright test --repeat-each=10 --project=chromium   # révéler l'instabilité
+```
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
