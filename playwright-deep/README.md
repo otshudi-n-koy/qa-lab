@@ -199,6 +199,50 @@ question :**
 **La phrase à retenir** : « le sélecteur décrit l'interface, le test décrit le
 comportement — les mélanger, c'est payer deux fois à chaque changement. »
 
+### 3. Comment résistez-vous aux changements de DOM ?
+
+**D'abord en distinguant deux changements**, parce que la question n'a de sens qu'une
+fois cette distinction faite :
+
+| Changement | Le test doit… |
+|---|---|
+| refonte visuelle, renommage de classes, composant remplacé, **même comportement** | **passer** |
+| un champ disparaît, une action exige une confirmation, une règle change | **échouer** |
+
+Un test qui résiste à tout ne teste rien. L'objectif n'est pas la solidité, c'est la
+**sensibilité au comportement** — et une suite qui ne casse jamais est aussi suspecte
+qu'une suite qui casse pour un `<div>` renommé.
+
+**Les leviers, du plus fort au plus faible :**
+
+1. **Le contrat, pas le DOM.** `getByRole('button', { name: 'Se connecter' })` décrit ce
+   que l'utilisateur perçoit. Un refactor CSS ne le touche pas ; la suppression du
+   bouton le casse — ce qu'on veut. Bonus : ça force l'accessibilité.
+2. **Une couche d'abstraction.** Le page object concentre la réparation. Un changement
+   d'interface coûte un fichier, pas quarante tests.
+3. **Pas de sélecteurs positionnels.** `nth-child`, `nth(2)`, chaînes de CSS : ils
+   cassent pour des raisons qui n'ont rien à voir avec le comportement.
+4. **Des identifiants de test stables** quand l'interface ne peut pas exposer de rôle
+   (canvas, widget tiers) — posés à la main, jamais générés.
+5. **Des assertions sur des résultats visibles**, pas sur la forme du DOM :
+   `toHaveCount(2)` plutôt qu'un décompte de nœuds par un script injecté.
+
+**Et la confusion qu'il faut lever**, parce qu'elle est fréquente : un test qui échoue
+*parfois* n'est pas un problème de DOM, c'est un problème de **temps** — attente fixe,
+animation, requête non attendue. Un test qui échoue *à chaque fois après un déploiement*
+est un problème de DOM. Confondre les deux, c'est réparer les mauvais tests.
+
+**La mesure qui compte** : le nombre de tests cassés par version **pour une raison non
+comportementale**. Si ce chiffre monte, la stratégie de sélection est mauvaise — pas les
+tests.
+
+**Le garde-fou final** : casser volontairement l'application (retirer un champ, changer
+une règle) et vérifier que la suite échoue. Un test qui ne peut pas échouer ne prouve
+rien.
+
+**La phrase à retenir** : « je ne cherche pas des tests qui ne cassent jamais, je
+cherche des tests qui ne cassent que pour la bonne raison. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
