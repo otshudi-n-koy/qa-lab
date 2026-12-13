@@ -91,6 +91,61 @@ Les reprises servent à **ne pas bloquer la pipeline**, pas à guérir. D'où tr
 npx playwright test --repeat-each=10 --project=chromium   # révéler l'instabilité
 ```
 
+## Réponses longues
+
+Les réponses courtes ci-dessus suffisent à un échange rapide. Celles-ci sont la version
+qu'on attend d'un senior : le mécanisme, l'échec qu'il évite, et le garde-fou.
+
+### 1. Comment évitez-vous les helpers en spaghetti ?
+
+**Le symptôme.** Une fonction `login()` qui appelle `createUser()` qui écrit dans un
+fichier partagé, un `utils.ts` de huit cents lignes, des paramètres qui s'empilent
+(`login(page, user, env, retry, debug)`), et des tests qui ne passent qu'après un autre.
+Le signe qui ne trompe pas : personne n'ose lancer un test seul.
+
+**La cause n'est pas le désordre, c'est le modèle mental.** Un helper est une fonction
+qu'on *appelle* — l'ordre et les effets de bord sont implicites. Une fixture est une
+dépendance qu'on *déclare* — l'ordre et le nettoyage sont portés par le framework.
+
+```ts
+// Helper : l'ordre est dans la tête de celui qui écrit le test.
+async function prepareLoggedPage(page) {
+  const user = await createUser();        // effet de bord invisible
+  await login(page, user, 'staging');     // dépend d'un état global
+}
+
+// Fixture : l'ordre est déclaré, le nettoyage est garanti.
+export const test = base.extend<{ loggedInPage: Page }>({
+  loggedInPage: async ({ page, loginPage }, use) => {
+    await loginPage.open();
+    await loginPage.expectLoggedIn();
+    await use(page);                      // teardown automatique, même en échec
+  },
+});
+```
+
+**La règle de structure**, en quatre couches qui ne remontent jamais :
+
+| Couche | Rôle | Interdit |
+|---|---|---|
+| fixtures | orchestration : qui dépend de quoi | logique métier |
+| page objects | intentions d'interface | assertions sur les données |
+| clients d'API | contrat du serveur | manipulation du DOM |
+| constructeurs de données | fabriquer un jeu précis | état partagé entre tests |
+
+**Trois garde-fous concrets :**
+
+1. **Aucun état mutable au niveau du module.** Pas de `let token` global : c'est ce qui
+   crée les dépendances d'ordre et casse le parallélisme.
+2. **Une fixture ne dépend que d'autres fixtures**, jamais d'un helper qui touche à
+   l'extérieur. Si elle a besoin de six paramètres, c'est un page object ou une
+   donnée — pas une fixture.
+3. **Le test de l'isolement** : chaque test doit passer seul, dans n'importe quel ordre,
+   avec `--workers=8`. S'il échoue, le problème est dans la structure, pas dans le test.
+
+**La phrase à retenir** : « une fixture transforme un ordre implicite en dépendance
+déclarée — et c'est ce qui rend une suite parallélisable. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
