@@ -6,9 +6,9 @@ couverture : c'est de pouvoir **expliquer chaque choix** en entretien et de le m
 ## Lancer
 
 ```bash
-npm install
-npx playwright install --with-deps chromium
-npx playwright test --project=chromium
+npm ci                          # le lockfile fait foi, pas le registre
+npx playwright install --with-deps   # les trois moteurs des trois projets
+npx playwright test              # chromium, firefox et webkit
 ```
 
 Rien d'exotique : le projet tourne avec le Playwright standard, et le serveur de test
@@ -18,6 +18,22 @@ est démarré automatiquement par `webServer`.
 volontaire : `python3` n'existe pas sur Windows — le raccourci du Microsoft Store
 s'appelle `python` — et un banc qui ne démarre pas chez celui qui le clone ne vaut
 rien.
+
+## La reproductibilité, concrètement
+
+| Levier | Où |
+|---|---|
+| Versions exactes des paquets | `package.json` (version épinglée) + `package-lock.json` commité |
+| Installation déterministe | `npm ci`, jamais `npm install` en CI |
+| Version de Node | `.nvmrc` + champ `engines` |
+| Navigateurs | installés à la version imposée par Playwright, mis en cache par la CI |
+| Serveur de test | `webServer`, URL fixe, script Node sans dépendance |
+| Ce qui reste à prouver | artefacts d'échec : trace, capture, vidéo, conservés 7 jours |
+
+Ce que ce tableau ne couvre **pas**, et qui compte plus que l'outillage : la
+**reproductibilité du système testé** (version applicative, jeu de données, horloge,
+réseau). Un banc parfaitement reproductible sur une application qui change sans
+version ni jeu de données stable ne prouve rien.
 
 ## Les douze notions, et où elles sont
 

@@ -1,0 +1,35 @@
+name: e2e
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: playwright-deep
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: playwright-deep/.nvmrc
+          cache: npm
+          cache-dependency-path: playwright-deep/package-lock.json
+
+      # `npm ci` et non `npm install` : le lockfile est la référence, pas le registre.
+      - run: npm ci
+
+      # Les trois navigateurs des trois projets, à la version imposée par Playwright.
+      - run: npx playwright install --with-deps
+
+      - run: npx playwright test
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traces
+          path: playwright-deep/test-results
+          retention-days: 7
