@@ -243,6 +243,50 @@ rien.
 **La phrase à retenir** : « je ne cherche pas des tests qui ne cassent jamais, je
 cherche des tests qui ne cassent que pour la bonne raison. »
 
+### 4. Vous reconnectez-vous à chaque test ?
+
+**Non : une fois, et on réutilise.** Le projet `setup` se connecte une fois, enregistre
+l'état de session, et tous les tests repartent de cet état.
+
+```ts
+// tests/auth.setup.ts — joué une fois avant les projets de test
+await page.context().storageState({ path: '.auth/user.json' });
+```
+
+```ts
+// playwright.config.ts — réutilisé par tous les tests
+projects: [
+  { name: 'setup', testMatch: /auth\.setup\.ts/ },
+  { name: 'chromium', use: { ...devices['Desktop Chrome'], storageState: '.auth/user.json' },
+    dependencies: ['setup'] },
+]
+```
+
+**Pourquoi ce n'est pas de la paresse :** une connexion par l'interface, c'est 2 à 4
+secondes × 300 tests, soit quinze minutes de bruit — et surtout **un mode de panne
+partagé par toute la suite** : le jour où le formulaire change, tout tombe en rouge pour
+une raison qui n'a rien à voir avec ce que les tests vérifient.
+
+**Ce que ça implique, et qu'il faut dire dans la même réponse :**
+
+| Point | Réponse |
+|---|---|
+| Et la connexion elle-même, elle est testée ? | Oui, **une fois**, dans un test dédié qui ne réutilise pas l'état (`storageState: { cookies: [], origins: [] }`). |
+| Plusieurs rôles ? | Un fichier d'état par rôle, choisi par projet ou par `describe`. |
+| Et si la session expire pendant la suite ? | L'état est régénéré à chaque exécution (projet `setup`) ; sinon, une fixture qui se reconnecte sur un 401. |
+| Le fichier est-il versionné ? | **Jamais.** C'est un identifiant : `.gitignore`, utilisateur de test dédié, jamais la production. |
+
+**L'alternative à connaître**, parce qu'elle est parfois meilleure : **se connecter par
+l'API** dans une fixture, puis injecter le jeton dans le contexte. Plus rapide encore,
+indépendant de l'interface de connexion, et paramétrable par rôle.
+
+**Ce qu'il ne faut pas faire** : désactiver l'authentification en environnement de test.
+Ça accélère, mais ça retire du périmètre la seule chose que l'utilisateur fait en
+premier — et ça masque les vrais problèmes de session.
+
+**La phrase à retenir** : « on se connecte une fois, on teste la connexion une fois, on
+réutilise la session partout ailleurs — la connexion n'est pas le sujet de 300 tests. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
