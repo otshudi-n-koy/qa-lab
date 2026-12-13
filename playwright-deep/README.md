@@ -146,6 +146,59 @@ export const test = base.extend<{ loggedInPage: Page }>({
 **La phrase à retenir** : « une fixture transforme un ordre implicite en dépendance
 déclarée — et c'est ce qui rend une suite parallélisable. »
 
+### 2. Où mettez-vous les sélecteurs, et pourquoi ?
+
+**Où : dans les page objects — et nulle part ailleurs.** Un sélecteur est un **fait sur
+l'interface**, pas une intention de test. Il appartient à la couche qui décrit
+l'interface, pas à celle qui décrit le scénario.
+
+```ts
+// Le test lit une intention.
+await inventoryPage.filterBy('capteur');
+await expect(inventoryPage.items).toHaveCount(2);
+
+// Le page object porte le sélecteur, une seule fois.
+readonly filter = this.page.getByLabel('Filtrer');
+readonly items = this.page.getByRole('list', { name: 'articles' })
+                             .getByRole('listitem');
+```
+
+**Pourquoi :**
+
+1. **Un seul point de réparation.** L'interface change : on corrige un fichier, pas
+   quarante tests. Le test qui casse pour un changement de classe est un test qui coûte
+   plus qu'il ne rapporte.
+2. **Les tests décrivent un comportement, pas une structure.** `filterBy('capteur')`
+   se lit ; `page.locator('#app > section > ul > li:nth-child(2) span')` se déchiffre.
+3. **La stratégie de sélection s'applique au même endroit**, donc reste cohérente dans
+   toute la suite.
+4. **En revue, un sélecteur dans un test est un signal** : soit il manque une
+   abstraction, soit le test parle de choses qu'il ne devrait pas connaître.
+
+**La stratégie, dans cet ordre — et cet ordre est la réponse à la moitié de la
+question :**
+
+| Rang | Sélecteur | Pourquoi |
+|---|---|---|
+| 1 | `getByRole` | stable face au DOM, et vérifie l'accessibilité au passage |
+| 2 | `getByLabel` | idem pour les champs de formulaire |
+| 3 | `getByPlaceholder`, `getByText` | acceptable, plus fragile en i18n |
+| 4 | `getByTestId` | stable mais aveugle : ne dit rien de l'accessibilité |
+| 5 | CSS, XPath | dernier recours, et jamais dans un test |
+
+**Les cas limites, qui montrent qu'on a réfléchi :**
+
+- **Un composant réutilisé** (tableau, modale, fil d'ariane) ne va pas dans chaque page
+  object : il a son propre *component object*, que les pages composent.
+- **Un locator relatif dans le test** est légitime quand il exprime une relation sur un
+  locator déjà abstrait : `inventoryPage.items.filter({ hasText: 'Capteur A' })`.
+  Ce n'est pas un sélecteur, c'est une requête.
+- **`data-testid` partout** est un aveu : on a renoncé à décrire l'interface, et on
+  perd le bénéfice accessibilité.
+
+**La phrase à retenir** : « le sélecteur décrit l'interface, le test décrit le
+comportement — les mélanger, c'est payer deux fois à chaque changement. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
