@@ -411,6 +411,58 @@ personne n'ait rien vu.
 **La phrase à retenir** : « je teste l'API séparément pour la règle, et l'ensemble pour
 la couture — le reste, c'est de la couverture redondante. »
 
+### 8. Pourquoi pas de `waitForTimeout` ?
+
+**Parce qu'un délai fixe n'attend pas une condition, il attend un espoir.**
+
+```ts
+// Ce que ça dit : « espérons que l'écran soit prêt dans 2 secondes ».
+await page.waitForTimeout(2000);
+await page.getByRole('button', { name: 'Enregistrer' }).click();
+```
+
+**Les deux façons de se tromper, et il n'y en a pas de troisième :**
+
+| Si 2 000 ms est… | Conséquence |
+|---|---|
+| **trop court** | le test échoue de temps en temps — et on ne comprend pas pourquoi |
+| **trop long** | le test passe, et la suite devient lente sans raison |
+
+Le temps réel d'une opération ne dépend pas d'une constante écrite dans le test : il
+dépend du réseau, de la charge, de la machine. Un `waitForTimeout` ne peut donc pas
+être *juste* — au mieux, il est assez long aujourd'hui.
+
+**Ce qu'on utilise à la place.** Les assertions *web-first* réessaient jusqu'à ce que la
+condition soit vraie, ou jusqu'à ce que le budget soit dépassé :
+
+```ts
+// L'assertion attend la condition, pas une durée.
+await expect(page.getByRole('region', { name: 'inventaire' })).toBeVisible();
+await expect(inventoryPage.items).toHaveCount(3);
+await expect(inventoryPage.detail).toHaveText('Source : mock — 1 article(s)');
+
+// L'événement réseau, quand c'est lui qu'on attend.
+await page.waitForResponse(r => r.url().endsWith('/api/items.json') && r.ok());
+```
+
+**La distinction qui compte** : un timeout Playwright est un **budget** appliqué à une
+condition qui est réévaluée en boucle — pas une pause. `expect` sur un locator, `click`
+qui attend que l'élément soit actionnable, `waitForResponse` qui attend la réponse :
+tous *attendent quelque chose* et échouent avec un message utile quand ce quelque chose
+n'arrive pas.
+
+**Quand un délai fixe se justifie, et c'est rare :** quand il n'existe **aucun signal
+observable** — une animation tierce, un debounce d'interface sans changement d'état.
+Dans ce cas on le commente, on en fait un paramètre, et on ne le laisse jamais passer en
+revue sans justification.
+
+**Ce qu'on fait à la place en cas de doute** : `--repeat-each=10` sur le test suspect.
+S'il est instable, c'est qu'il attend quelque chose qu'il n'a pas déclaré — et le plus
+souvent, c'est une requête ou une animation oubliée.
+
+**La phrase à retenir** : « un `sleep` ne dit pas "attends que ce soit prêt", il dit
+"espère que ce le sera" — et un test ne marche pas à l'espoir. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
