@@ -371,6 +371,46 @@ elle-même.
 **La phrase à retenir** : « une erreur serveur, ce n'est pas un message à vérifier, c'est
 un parcours à vérifier — le message n'est que la première seconde. »
 
+### 7. Vous testez l'API avec l'UI ou séparément ?
+
+**Séparément, et on ne paie jamais deux fois la même assertion.** Trois niveaux, chacun
+avec un rôle distinct :
+
+| Niveau | Ce qu'il prouve | Coût | Où il vit |
+|---|---|---|---|
+| **API seule** (`request`) | la règle métier, le contrat, les cas limites | millisecondes | suite de contrat, chaque commit |
+| **UI seule** (mock réseau) | que l'écran réagit bien aux réponses | secondes | quelques parcours critiques |
+| **UI + vraie API** | que le parcours complet tient | dizaines de secondes | smoke, chaque commit ; complet la nuit |
+
+**Pourquoi séparer :** un test d'API ne dépend ni du navigateur ni du DOM — il est
+**plus rapide, plus stable, et son échec désigne directement la règle en cause**. Un
+test d'UI qui échoue te dit qu'il y a un problème quelque part entre le formulaire et la
+base ; un test d'API qui échoue te dit quelle règle est cassée.
+
+**Pourquoi en garder quand même ensemble :** parce que le point de couture est le vrai
+risque. L'écran appelle-t-il le bon point d'entrée, avec le bon corps de requête, et
+réagit-il au bon code de retour ? Ça, seule la jointure le prouve.
+
+```ts
+// L'hybride le plus utile : les données par l'API, le comportement par l'UI.
+const created = await request.post('/api/items', { data: { label: 'Capteur A' } });
+expect(created.ok()).toBeTruthy();
+
+await page.goto('/');
+await expect(inventoryPage.items).toHaveCount(1);
+```
+
+**Le piège du doublon** : tester la même règle au niveau API et au niveau UI. Si la
+règle change, deux tests tombent pour une seule cause, et tu ne sais plus lequel
+protège quoi. **L'API prouve la règle, l'UI prouve le parcours.**
+
+**Et la couche qu'on oublie** : le **contrat** — schéma OpenAPI validé, ou test de
+contrat (Pact). C'est ce qui empêche l'API de changer sous les pieds du front, sans que
+personne n'ait rien vu.
+
+**La phrase à retenir** : « je teste l'API séparément pour la règle, et l'ensemble pour
+la couture — le reste, c'est de la couverture redondante. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
