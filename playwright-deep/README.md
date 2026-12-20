@@ -463,6 +463,50 @@ souvent, c'est une requête ou une animation oubliée.
 **La phrase à retenir** : « un `sleep` ne dit pas "attends que ce soit prêt", il dit
 "espère que ce le sera" — et un test ne marche pas à l'espoir. »
 
+### 9. Comment diagnostiquez-vous un test instable ?
+
+**On ne le répare pas au hasard : on le reproduit d'abord.** La fréquence est le premier
+symptôme, et elle oriente tout le reste.
+
+```bash
+npx playwright test path/to/spec.ts --repeat-each=20 --project=chromium
+npx playwright test path/to/spec.ts --workers=1        # l'ordre ou le parallélisme ?
+npx playwright test --grep "le test" --trace on        # trace complète pour ce run
+```
+
+**La grille de lecture — on élimine dans cet ordre :**
+
+| Symptôme | Cause probable | Vérification |
+|---|---|---|
+| Échoue seul, rarement | attente manquante, animation, réseau | trace : sur quoi il attend |
+| Passe seul, échoue en suite | **état partagé, ordre, parallélisme** | `--workers=1`, puis suite complète |
+| Échoue au 2e worker seulement | données non isolées (même compte, même enregistrement) | un jeu de données par worker |
+| Échoue après 22 h | horloge, fuseau, date limite | fixer TZ et l'horloge |
+| Échoue en CI seulement | charge, lenteur, fuseau du runner | trace du run CI, comparer les durées |
+| Échoue sur un seul moteur | rendu, événements, focus | rejouer sur le moteur concerné |
+
+**Les outils, dans l'ordre où on les ouvre :**
+
+1. **La trace** (`trace: 'on-first-retry'`) : timeline, réseau, console, DOM avant/après
+   l'action. Neuf fois sur dix, l'onglet réseau montre la requête en cours au moment du
+   clic.
+2. **Capture et vidéo** au moment de l'échec : ce que voit l'utilisateur, pas ce que dit
+   la stack.
+3. **`--repeat-each` et `--workers`** : le taux avant/après est la seule preuve que le
+   correctif a marché.
+4. **Les logs applicatifs** — côté serveur, l'erreur réelle n'est pas toujours celle
+   que le test affiche.
+
+**La méthode** : une hypothèse à la fois, un taux mesuré avant, un taux mesuré après.
+Changer trois choses à la fois, c'est ne rien savoir.
+
+**Et la question qu'on pose systématiquement** : est-ce que l'instabilité est dans le
+test ou dans le produit ? Un clic qui envoie deux requêtes parce que l'application ne
+désactive pas le bouton pendant le traitement est un **bug**, pas un test fragile.
+
+**La phrase à retenir** : « je commence par le taux de reproduction, pas par le code —
+c'est lui qui me dit si je cherche un problème de temps, de données ou d'ordre. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
