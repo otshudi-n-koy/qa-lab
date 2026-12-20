@@ -592,6 +592,46 @@ c'est une différence de charge, de version ou de fuseau.
 outillage figé, un jeu de données stable, et un échec qu'on peut rejouer sur une autre
 machine. »
 
+### 12. Comment testez-vous le parcours non connecté quand la session est préchargée ?
+
+**En déclarant l'état du test, pas en espérant qu'il soit vide.** Le projet charge un
+`storageState` global : par défaut, tous les tests sont connectés. Un test anonyme doit
+donc **retirer explicitement** cet état.
+
+```ts
+test.describe('parcours non connecté', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });  // état vide déclaré
+
+  test('un mot de passe faux affiche une erreur', async ({ page }) => {
+    const login = new LoginPage(page);
+    await login.open();
+    await login.login('nkoy', 'faux');
+    await expect(login.error).toBeVisible();
+  });
+});
+```
+
+**Les quatre pièges, et pourquoi c'est presque toujours là que ça casse :**
+
+1. **`test.use` se place au niveau du fichier ou du `describe`**, jamais dans le test —
+   l'état est chargé avant l'exécution du corps.
+2. **Vider le `localStorage` en cours de test ne suffit pas** : la page a déjà été
+   servie avec la session ; il faut que le contexte soit neuf au démarrage.
+3. **Une session côté serveur ne se vide pas avec le stockage du navigateur.** Vider le
+   cookie espace le navigateur, pas la session serveur — un test de déconnexion doit
+   appeler l'action de déconnexion et vérifier que la session est invalidée.
+4. **Le cas « session expirée »** est un troisième état, distinct de « anonyme » : un
+   jeton périmé dans le `storageState` doit renvoyer vers la connexion **sans perdre la
+   saisie en cours**.
+
+**Mais la vraie réponse est structurelle** : un état anonyme n'est pas une exception à
+gérer, c'est une variante d'un état global. On pourrait aussi découper un projet
+`chromium-anonymous` sans `storageState` — c'est plus explicite, au prix d'un projet de
+plus. Ce qui compte, c'est que **chaque test déclare ce qu'il utilise**.
+
+**La phrase à retenir** : « la session est un état comme un autre : elle se déclare par
+test, elle ne s'hérite pas par défaut. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
