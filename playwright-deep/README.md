@@ -507,6 +507,52 @@ désactive pas le bouton pendant le traitement est un **bug**, pas un test fragi
 **La phrase à retenir** : « je commence par le taux de reproduction, pas par le code —
 c'est lui qui me dit si je cherche un problème de temps, de données ou d'ordre. »
 
+### 10. Que faites-vous d'un `test.only` oublié en CI ?
+
+**On fait en sorte qu'il ne puisse pas passer.** C'est la réponse en une ligne — et
+elle se code, pas elle ne se recommande :
+
+```ts
+export default defineConfig({
+  forbidOnly: !!process.env.CI,   // un .only oublié fait échouer le run
+});
+```
+
+**Pourquoi c'est le pire des oublis** : `.only` ne casse rien, ne prévient pas, et
+**désélectionne tous les autres tests en silence**. Un pipeline vert qui a exécuté un
+test sur trois cents est plus dangereux qu'un pipeline rouge : il fabrique une fausse
+confiance, et on livre.
+
+**La prévention, en trois couches :**
+
+| Couche | Moyen | Quand ça attrape |
+|---|---|---|
+| **Exécution** | `forbidOnly: !!process.env.CI` | au run, avant tout résultat |
+| **Éditeur / commit** | règle de lint (`no-focused-test`), hook pre-commit | avant le push |
+| **Revue** | un `.only` dans un diff est bloquant | à la lecture |
+
+Les trois se justifient : la première protège, les deux autres évitent d'arriver jusqu'à
+elle.
+
+**Et la variante qui échappe à `forbidOnly`** : un `grep`, un `testMatch` ou un
+`testIgnore` dans la configuration, qui filtre lui aussi en silence. La parade est
+différente : **compter les tests**. `npx playwright test --list` donne l'inventaire ;
+un contrôle en CI qui compare ce nombre à une référence détecte une sélection involontaire
+que `forbidOnly` ne voit pas.
+
+**Si ça a quand même fui :**
+
+1. **Mesurer l'impact** — les derniers runs ont validé quoi ? Un run « vert » qui n'a
+   exécuté qu'un test n'a validé qu'un test. On relance la suite complète avant toute
+   conclusion.
+2. **Corriger la cause**, pas le symptôme : pourquoi le `.only` a-t-il fleuri ? Une
+   session de débogage laissée ouverte. D'où la règle de lint plutôt que la vigilance.
+3. **Le dire si une livraison a été validée sur ce run** — c'est le seul point vraiment
+   coûteux, et il ne se rattrape pas par du silence.
+
+**La phrase à retenir** : « un `.only` qui passe, ce n'est pas un test qui réussit,
+c'est un pipeline qui n'a pas posé la question. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
