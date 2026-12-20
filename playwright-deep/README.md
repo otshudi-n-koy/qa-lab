@@ -553,6 +553,45 @@ que `forbidOnly` ne voit pas.
 **La phrase à retenir** : « un `.only` qui passe, ce n'est pas un test qui réussit,
 c'est un pipeline qui n'a pas posé la question. »
 
+### 11. Comment garantissez-vous un environnement reproductible ?
+
+**À trois niveaux, dans cet ordre — et le troisième est celui qu'on oublie.**
+
+**1. L'outillage.** Versions exactes, pas de plage : `@playwright/test` épinglé,
+`package-lock.json` commité, `npm ci` (et non `npm install`) en CI, Node fixé par
+`.nvmrc` + `engines`, navigateurs installés à la version imposée par Playwright et
+**mis en cache par la clé de cette version**. Le conteneur, s'il y en a un, est épinglé
+par digest et pas par tag.
+
+**2. Le système testé — et c'est là que tout se joue.** Une version applicative
+identifiée (commit ou image), un **jeu de données seedé et stable**, une **horloge et
+un fuseau fixés**, des services tiers simulés ou versionnés. Un banc parfaitement
+reproductible sur une application dont les données changent tous les jours ne prouve
+rien. Et chez un assureur, où les données ne se suppriment pas, ce n'est pas un détail :
+il faut savoir **ce qui a été créé par le test** et **ce qui préexistait**.
+
+**3. La preuve.** Un échec doit être rejouable ailleurs : trace, capture, vidéo,
+numéro de commit, versions enregistrées dans le rapport. Le rapport qui ne dit pas sur
+quelle version il a tourné est un rapport inutilisable six mois plus tard.
+
+**Le vocabulaire, parce qu'il fait la différence :**
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| **Reproductible** | même commit, même environnement → même résultat |
+| **Déterministe** | deux exécutions successives donnent la même chose |
+| **Hermétique** | aucun appel à l'extérieur : réseau, horloge, service tiers |
+| **Idempotent** | rejouer ne change pas l'état |
+
+**Ce que l'outillage ne garantit pas** : un test qui échoue au deuxième essai n'est pas
+un problème d'installation, c'est un problème de déterminisme — données partagées,
+horloge, réseau. Et un test qui échoue uniquement en CI n'est pas « l'environnement » :
+c'est une différence de charge, de version ou de fuseau.
+
+**La phrase à retenir** : « un environnement reproductible, c'est trois choses : un
+outillage figé, un jeu de données stable, et un échec qu'on peut rejouer sur une autre
+machine. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
