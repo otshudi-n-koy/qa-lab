@@ -53,6 +53,12 @@ notions ci-dessous, on les lit sur ces chiffres-là.
 - **Pourquoi déclarer les seuils** : un test de charge sans seuil ne peut pas échouer,
   donc il ne prouve rien. `slo` ou assertions sur p95 et taux d'erreur.
 
+## Le rapport en détail
+
+[`RAPPORT.md`](RAPPORT.md) explique chaque écran (huit captures) : les colonnes du
+tableau, les percentiles dans le temps, la loi de Little entre débit et concurrence, le
+piège du petit échantillon, et ce que ce run ne prouve pas.
+
 ## Correspondance avec l'expérience réelle
 
 | Outil | Ce que tu connais |
