@@ -7,3 +7,10 @@ blob-report/
 *.log
 .DS_Store
 __pycache__/
+target/
+.gatling/
+*.tar.gz
+*.zip
+.m2/
+.mvn/wrapper/dists/
+**/.mvn/wrapper/dists/
