@@ -50,3 +50,20 @@ python3 client_demo.py
 Parce qu'ils répondent aux deux questions qui reviennent en entretien technique :
 **« comment écrivez-vous des tests qui durent ? »** et **« que faites-vous de l'IA,
 concrètement ? »**. Le premier projet répond par du code, le second par un protocole.
+
+## `gatling/` — premier scénario de charge
+
+Un scénario Gatling en Java, un rapport HTML lisible, et cinq notions à savoir lire.
+
+```bash
+cd gatling
+node ../playwright-deep/scripts/serve.mjs 4321 &
+./mvnw gatling:test -Dgatling.simulationClass=simulations.InventorySimulation
+```
+
+Premier run (22/12/2026) : **220 requêtes, 0 erreur, p95 = 14 ms** sur le serveur
+statique local. Ce n'est pas un test de charge réaliste — c'est la preuve que le scénario
+tourne et que le rapport se lit.
+
+Les cinq notions — utilisateur virtuel, injection, think time, percentile, erreur — sont
+dans `gatling/README.md`, avec la correspondance avec NeoLoad et JMeter.
