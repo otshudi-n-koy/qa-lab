@@ -411,6 +411,227 @@ personne n'ait rien vu.
 **La phrase à retenir** : « je teste l'API séparément pour la règle, et l'ensemble pour
 la couture — le reste, c'est de la couverture redondante. »
 
+### 8. Pourquoi pas de `waitForTimeout` ?
+
+**Parce qu'un délai fixe n'attend pas une condition, il attend un espoir.**
+
+```ts
+// Ce que ça dit : « espérons que l'écran soit prêt dans 2 secondes ».
+await page.waitForTimeout(2000);
+await page.getByRole('button', { name: 'Enregistrer' }).click();
+```
+
+**Les deux façons de se tromper, et il n'y en a pas de troisième :**
+
+| Si 2 000 ms est… | Conséquence |
+|---|---|
+| **trop court** | le test échoue de temps en temps — et on ne comprend pas pourquoi |
+| **trop long** | le test passe, et la suite devient lente sans raison |
+
+Le temps réel d'une opération ne dépend pas d'une constante écrite dans le test : il
+dépend du réseau, de la charge, de la machine. Un `waitForTimeout` ne peut donc pas
+être *juste* — au mieux, il est assez long aujourd'hui.
+
+**Ce qu'on utilise à la place.** Les assertions *web-first* réessaient jusqu'à ce que la
+condition soit vraie, ou jusqu'à ce que le budget soit dépassé :
+
+```ts
+// L'assertion attend la condition, pas une durée.
+await expect(page.getByRole('region', { name: 'inventaire' })).toBeVisible();
+await expect(inventoryPage.items).toHaveCount(3);
+await expect(inventoryPage.detail).toHaveText('Source : mock — 1 article(s)');
+
+// L'événement réseau, quand c'est lui qu'on attend.
+await page.waitForResponse(r => r.url().endsWith('/api/items.json') && r.ok());
+```
+
+**La distinction qui compte** : un timeout Playwright est un **budget** appliqué à une
+condition qui est réévaluée en boucle — pas une pause. `expect` sur un locator, `click`
+qui attend que l'élément soit actionnable, `waitForResponse` qui attend la réponse :
+tous *attendent quelque chose* et échouent avec un message utile quand ce quelque chose
+n'arrive pas.
+
+**Quand un délai fixe se justifie, et c'est rare :** quand il n'existe **aucun signal
+observable** — une animation tierce, un debounce d'interface sans changement d'état.
+Dans ce cas on le commente, on en fait un paramètre, et on ne le laisse jamais passer en
+revue sans justification.
+
+**Ce qu'on fait à la place en cas de doute** : `--repeat-each=10` sur le test suspect.
+S'il est instable, c'est qu'il attend quelque chose qu'il n'a pas déclaré — et le plus
+souvent, c'est une requête ou une animation oubliée.
+
+**La phrase à retenir** : « un `sleep` ne dit pas "attends que ce soit prêt", il dit
+"espère que ce le sera" — et un test ne marche pas à l'espoir. »
+
+### 9. Comment diagnostiquez-vous un test instable ?
+
+**On ne le répare pas au hasard : on le reproduit d'abord.** La fréquence est le premier
+symptôme, et elle oriente tout le reste.
+
+```bash
+npx playwright test path/to/spec.ts --repeat-each=20 --project=chromium
+npx playwright test path/to/spec.ts --workers=1        # l'ordre ou le parallélisme ?
+npx playwright test --grep "le test" --trace on        # trace complète pour ce run
+```
+
+**La grille de lecture — on élimine dans cet ordre :**
+
+| Symptôme | Cause probable | Vérification |
+|---|---|---|
+| Échoue seul, rarement | attente manquante, animation, réseau | trace : sur quoi il attend |
+| Passe seul, échoue en suite | **état partagé, ordre, parallélisme** | `--workers=1`, puis suite complète |
+| Échoue au 2e worker seulement | données non isolées (même compte, même enregistrement) | un jeu de données par worker |
+| Échoue après 22 h | horloge, fuseau, date limite | fixer TZ et l'horloge |
+| Échoue en CI seulement | charge, lenteur, fuseau du runner | trace du run CI, comparer les durées |
+| Échoue sur un seul moteur | rendu, événements, focus | rejouer sur le moteur concerné |
+
+**Les outils, dans l'ordre où on les ouvre :**
+
+1. **La trace** (`trace: 'on-first-retry'`) : timeline, réseau, console, DOM avant/après
+   l'action. Neuf fois sur dix, l'onglet réseau montre la requête en cours au moment du
+   clic.
+2. **Capture et vidéo** au moment de l'échec : ce que voit l'utilisateur, pas ce que dit
+   la stack.
+3. **`--repeat-each` et `--workers`** : le taux avant/après est la seule preuve que le
+   correctif a marché.
+4. **Les logs applicatifs** — côté serveur, l'erreur réelle n'est pas toujours celle
+   que le test affiche.
+
+**La méthode** : une hypothèse à la fois, un taux mesuré avant, un taux mesuré après.
+Changer trois choses à la fois, c'est ne rien savoir.
+
+**Et la question qu'on pose systématiquement** : est-ce que l'instabilité est dans le
+test ou dans le produit ? Un clic qui envoie deux requêtes parce que l'application ne
+désactive pas le bouton pendant le traitement est un **bug**, pas un test fragile.
+
+**La phrase à retenir** : « je commence par le taux de reproduction, pas par le code —
+c'est lui qui me dit si je cherche un problème de temps, de données ou d'ordre. »
+
+### 10. Que faites-vous d'un `test.only` oublié en CI ?
+
+**On fait en sorte qu'il ne puisse pas passer.** C'est la réponse en une ligne — et
+elle se code, pas elle ne se recommande :
+
+```ts
+export default defineConfig({
+  forbidOnly: !!process.env.CI,   // un .only oublié fait échouer le run
+});
+```
+
+**Pourquoi c'est le pire des oublis** : `.only` ne casse rien, ne prévient pas, et
+**désélectionne tous les autres tests en silence**. Un pipeline vert qui a exécuté un
+test sur trois cents est plus dangereux qu'un pipeline rouge : il fabrique une fausse
+confiance, et on livre.
+
+**La prévention, en trois couches :**
+
+| Couche | Moyen | Quand ça attrape |
+|---|---|---|
+| **Exécution** | `forbidOnly: !!process.env.CI` | au run, avant tout résultat |
+| **Éditeur / commit** | règle de lint (`no-focused-test`), hook pre-commit | avant le push |
+| **Revue** | un `.only` dans un diff est bloquant | à la lecture |
+
+Les trois se justifient : la première protège, les deux autres évitent d'arriver jusqu'à
+elle.
+
+**Et la variante qui échappe à `forbidOnly`** : un `grep`, un `testMatch` ou un
+`testIgnore` dans la configuration, qui filtre lui aussi en silence. La parade est
+différente : **compter les tests**. `npx playwright test --list` donne l'inventaire ;
+un contrôle en CI qui compare ce nombre à une référence détecte une sélection involontaire
+que `forbidOnly` ne voit pas.
+
+**Si ça a quand même fui :**
+
+1. **Mesurer l'impact** — les derniers runs ont validé quoi ? Un run « vert » qui n'a
+   exécuté qu'un test n'a validé qu'un test. On relance la suite complète avant toute
+   conclusion.
+2. **Corriger la cause**, pas le symptôme : pourquoi le `.only` a-t-il fleuri ? Une
+   session de débogage laissée ouverte. D'où la règle de lint plutôt que la vigilance.
+3. **Le dire si une livraison a été validée sur ce run** — c'est le seul point vraiment
+   coûteux, et il ne se rattrape pas par du silence.
+
+**La phrase à retenir** : « un `.only` qui passe, ce n'est pas un test qui réussit,
+c'est un pipeline qui n'a pas posé la question. »
+
+### 11. Comment garantissez-vous un environnement reproductible ?
+
+**À trois niveaux, dans cet ordre — et le troisième est celui qu'on oublie.**
+
+**1. L'outillage.** Versions exactes, pas de plage : `@playwright/test` épinglé,
+`package-lock.json` commité, `npm ci` (et non `npm install`) en CI, Node fixé par
+`.nvmrc` + `engines`, navigateurs installés à la version imposée par Playwright et
+**mis en cache par la clé de cette version**. Le conteneur, s'il y en a un, est épinglé
+par digest et pas par tag.
+
+**2. Le système testé — et c'est là que tout se joue.** Une version applicative
+identifiée (commit ou image), un **jeu de données seedé et stable**, une **horloge et
+un fuseau fixés**, des services tiers simulés ou versionnés. Un banc parfaitement
+reproductible sur une application dont les données changent tous les jours ne prouve
+rien. Et chez un assureur, où les données ne se suppriment pas, ce n'est pas un détail :
+il faut savoir **ce qui a été créé par le test** et **ce qui préexistait**.
+
+**3. La preuve.** Un échec doit être rejouable ailleurs : trace, capture, vidéo,
+numéro de commit, versions enregistrées dans le rapport. Le rapport qui ne dit pas sur
+quelle version il a tourné est un rapport inutilisable six mois plus tard.
+
+**Le vocabulaire, parce qu'il fait la différence :**
+
+| Mot | Ce qu'il veut dire |
+|---|---|
+| **Reproductible** | même commit, même environnement → même résultat |
+| **Déterministe** | deux exécutions successives donnent la même chose |
+| **Hermétique** | aucun appel à l'extérieur : réseau, horloge, service tiers |
+| **Idempotent** | rejouer ne change pas l'état |
+
+**Ce que l'outillage ne garantit pas** : un test qui échoue au deuxième essai n'est pas
+un problème d'installation, c'est un problème de déterminisme — données partagées,
+horloge, réseau. Et un test qui échoue uniquement en CI n'est pas « l'environnement » :
+c'est une différence de charge, de version ou de fuseau.
+
+**La phrase à retenir** : « un environnement reproductible, c'est trois choses : un
+outillage figé, un jeu de données stable, et un échec qu'on peut rejouer sur une autre
+machine. »
+
+### 12. Comment testez-vous le parcours non connecté quand la session est préchargée ?
+
+**En déclarant l'état du test, pas en espérant qu'il soit vide.** Le projet charge un
+`storageState` global : par défaut, tous les tests sont connectés. Un test anonyme doit
+donc **retirer explicitement** cet état.
+
+```ts
+test.describe('parcours non connecté', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });  // état vide déclaré
+
+  test('un mot de passe faux affiche une erreur', async ({ page }) => {
+    const login = new LoginPage(page);
+    await login.open();
+    await login.login('nkoy', 'faux');
+    await expect(login.error).toBeVisible();
+  });
+});
+```
+
+**Les quatre pièges, et pourquoi c'est presque toujours là que ça casse :**
+
+1. **`test.use` se place au niveau du fichier ou du `describe`**, jamais dans le test —
+   l'état est chargé avant l'exécution du corps.
+2. **Vider le `localStorage` en cours de test ne suffit pas** : la page a déjà été
+   servie avec la session ; il faut que le contexte soit neuf au démarrage.
+3. **Une session côté serveur ne se vide pas avec le stockage du navigateur.** Vider le
+   cookie espace le navigateur, pas la session serveur — un test de déconnexion doit
+   appeler l'action de déconnexion et vérifier que la session est invalidée.
+4. **Le cas « session expirée »** est un troisième état, distinct de « anonyme » : un
+   jeton périmé dans le `storageState` doit renvoyer vers la connexion **sans perdre la
+   saisie en cours**.
+
+**Mais la vraie réponse est structurelle** : un état anonyme n'est pas une exception à
+gérer, c'est une variante d'un état global. On pourrait aussi découper un projet
+`chromium-anonymous` sans `storageState` — c'est plus explicite, au prix d'un projet de
+plus. Ce qui compte, c'est que **chaque test déclare ce qu'il utilise**.
+
+**La phrase à retenir** : « la session est un état comme un autre : elle se déclare par
+test, elle ne s'hérite pas par défaut. »
+
 ## Les pièges rencontrés en le construisant (et ce qu'ils enseignent)
 
 1. **Une fixture qui rejoue la connexion alors que la session existe déjà** : cinq
