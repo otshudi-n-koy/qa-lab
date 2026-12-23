@@ -34,6 +34,11 @@ Ce n'est pas un résultat de production — le serveur cible est un serveur stat
 C'est la **preuve que le scénario tourne** et que le rapport est lisible : les cinq
 notions ci-dessous, on les lit sur ces chiffres-là.
 
+## Questions d'entretien
+
+[`QUESTIONS.md`](QUESTIONS.md) — dix questions, réponse courte et longue : modèle
+ouvert/fermé, loi de Little, percentiles, arrêt du test, comparaison NeoLoad/JMeter.
+
 ## Les cinq notions
 
 | Notion | Ce qu'elle dit | Où la lire |
