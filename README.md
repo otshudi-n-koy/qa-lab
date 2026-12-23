@@ -62,7 +62,11 @@ node ../playwright-deep/scripts/serve.mjs 4321 &
 ```
 
 Premier run (22/12/2026) : **220 requêtes, 0 erreur, p95 = 14 ms** sur le serveur
-statique local. Ce n'est pas un test de charge réaliste — c'est la preuve que le scénario
+statique local. Le rapport est commenté écran par écran dans [`gatling/RAPPORT.md`](gatling/RAPPORT.md),
+et les questions d'entretien dans [`gatling/QUESTIONS.md`](gatling/QUESTIONS.md).
+
+`mcp-demo/QUESTIONS.md` fait le même travail pour MCP : dix questions, réponse courte et
+longue. Ce n'est pas un test de charge réaliste — c'est la preuve que le scénario
 tourne et que le rapport se lit.
 
 Les cinq notions — utilisateur virtuel, injection, think time, percentile, erreur — sont

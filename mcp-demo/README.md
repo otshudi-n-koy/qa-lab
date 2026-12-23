@@ -7,6 +7,11 @@ python3 client_demo.py
 Sortie vérifiée : `initialize` → `tools/list` → deux `tools/call`. Quatre échanges
 JSON-RPC, aucun framework, soixante lignes de serveur.
 
+## Questions d'entretien
+
+[`QUESTIONS.md`](QUESTIONS.md) — dix questions, réponse courte et longue : protocole,
+sécurité, test d'un serveur, limites, MCP contre function calling.
+
 ## Ce qu'est MCP, en trois phrases
 
 Un **protocole** qui permet à un agent de découvrir et d'appeler des outils exposés par
